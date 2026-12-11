@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>FlashMind – Dein Lern-Studio</title>
   <!-- Versions-Marker für automatische Updates -->
-  <meta name="app-version" content="1.2.2">
+  <meta name="app-version" content="1.3.0">
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -50,15 +50,35 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: center;
-      padding: 2rem;
+      justify-content: flex-start;
+      padding: 1.25rem 1.5rem 1.5rem;
       text-align: center;
+      overflow: hidden;
     }
     .flip-back {
       transform: rotateY(180deg);
       background: linear-gradient(145deg, rgba(49, 46, 129, 0.85), rgba(15, 23, 42, 0.95));
       border: 1px solid rgba(129, 140, 248, 0.3);
     }
+    /* Text-Box in der Karte: füllt den Rest, Text wird mittig platziert & automatisch verkleinert */
+    .card-text-box {
+      flex: 1 1 0;
+      min-height: 0;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow-y: auto;
+      margin-top: 0.5rem;
+    }
+    .card-text {
+      font-weight: 700;
+      line-height: 1.3;
+      width: 100%;
+      white-space: pre-wrap;      /* Absätze bleiben erhalten */
+      overflow-wrap: anywhere;
+    }
+    .pre-wrap { white-space: pre-wrap; overflow-wrap: anywhere; }
     /* Smooth Fade */
     .fade-in { animation: fadeIn 0.35s ease-out forwards; }
     @keyframes fadeIn {
@@ -117,7 +137,7 @@
 
   <!-- HAUPT-APP -->
   <div id="app-view" class="hidden min-h-screen flex flex-col max-w-5xl mx-auto p-4 sm:p-6">
-    
+
     <!-- Header -->
     <header class="glass rounded-2xl px-5 py-3.5 flex items-center justify-between mb-6">
       <div class="flex items-center gap-3 cursor-pointer" onclick="showDashboard()">
@@ -163,19 +183,24 @@
       </div>
 
       <div class="glass rounded-2xl p-5 sm:p-6 mb-6">
-        <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center justify-between mb-4 gap-2">
           <h2 id="manage-deck-title" class="text-xl font-bold">Projektname</h2>
           <span id="edit-mode-indicator" class="hidden text-xs bg-amber-500/20 text-amber-300 border border-amber-500/30 px-2.5 py-1 rounded-lg">Bearbeitungsmodus aktiv</span>
         </div>
         <form id="add-card-form" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <input type="text" id="card-front-input" required placeholder="Vorderseite (Frage / Vokabel)"
-            class="px-4 py-3 rounded-xl bg-slate-900/80 border border-slate-700 focus:border-indigo-500 focus:outline-none text-sm" />
-          <input type="text" id="card-back-input" required placeholder="Rückseite (Antwort / Lösung)"
-            class="px-4 py-3 rounded-xl bg-slate-900/80 border border-slate-700 focus:border-indigo-500 focus:outline-none text-sm" />
+          <textarea id="card-front-input" rows="3" required placeholder="Vorderseite (Frage / Vokabel)"
+            class="px-4 py-3 rounded-xl bg-slate-900/80 border border-slate-700 focus:border-indigo-500 focus:outline-none text-sm resize-y"></textarea>
+          <textarea id="card-back-input" rows="3" required placeholder="Rückseite (Antwort / Lösung)"
+            class="px-4 py-3 rounded-xl bg-slate-900/80 border border-slate-700 focus:border-indigo-500 focus:outline-none text-sm resize-y"></textarea>
+          <p class="sm:col-span-2 text-xs text-slate-500 -mt-1">Enter = neue Zeile / Absatz · Strg/Cmd + Enter = Karte speichern</p>
           <div class="sm:col-span-2 flex gap-2">
             <button type="submit" id="card-submit-btn"
               class="flex-1 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 font-medium text-sm transition">
               + Karte hinzufügen
+            </button>
+            <button type="button" onclick="openCardModal(null, 'manage', true)" title="Große Eingabe öffnen"
+              class="px-4 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 font-medium text-sm text-slate-200 transition">
+              ⤢ Groß
             </button>
             <button type="button" id="cancel-edit-btn" onclick="cancelEditCard()"
               class="hidden px-5 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 font-medium text-sm text-slate-300 transition">
@@ -192,16 +217,22 @@
 
     <!-- 3. LERN-MODUS -->
     <section id="study-section" class="hidden fade-in flex-1 flex flex-col justify-between py-2">
-      <div class="flex items-center justify-between mb-4">
-        <button onclick="openDeckManage(currentDeck.id, currentDeck.title)" class="text-sm text-slate-400 hover:text-white transition">
-          ✕ Lernen beenden
+      <div class="flex items-center justify-between mb-4 gap-2">
+        <button onclick="exitStudy()" class="text-sm text-slate-400 hover:text-white transition">
+          ✕ Beenden
         </button>
         <span id="study-progress-text" class="text-xs font-medium px-3 py-1 rounded-full glass text-indigo-300">
           Karte 1 von 1
         </span>
-        <button onclick="shuffleStudyCards()" class="text-xs px-3 py-1.5 rounded-lg glass hover:bg-slate-800 text-slate-300 transition">
-          🔀 Mischen
-        </button>
+        <div class="flex items-center gap-2">
+          <button onclick="editCurrentStudyCard()" title="Diese Karte bearbeiten"
+            class="text-xs px-2.5 py-1.5 rounded-lg glass hover:bg-slate-800 text-slate-400 hover:text-amber-300 transition">
+            ✎
+          </button>
+          <button onclick="shuffleStudyCards()" class="text-xs px-3 py-1.5 rounded-lg glass hover:bg-slate-800 text-slate-300 transition">
+            🔀
+          </button>
+        </div>
       </div>
 
       <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden mb-6">
@@ -209,15 +240,20 @@
       </div>
 
       <div class="flex-1 flex items-center justify-center my-2">
-        <div class="perspective w-full max-w-xl h-72 sm:h-96">
+        <div class="perspective w-full max-w-xl h-80 sm:h-[26rem]">
           <div id="flashcard-inner" class="flip-inner" onclick="flipCard()">
             <div class="flip-front glass-card">
-              <span class="text-xs uppercase tracking-widest text-slate-400 absolute top-5">Vorderseite • Tippen zum Wenden</span>
-              <p id="study-front-text" class="text-2xl sm:text-3xl font-bold leading-snug break-words max-w-full"></p>
+              <span class="text-xs uppercase tracking-widest text-slate-400 shrink-0">Aufgabenstellung • Tippen zum Wenden</span>
+              <div id="front-box" class="card-text-box">
+                <p id="study-front-text" class="card-text"></p>
+              </div>
             </div>
             <div class="flip-back">
-              <span class="text-xs uppercase tracking-widest text-indigo-300 absolute top-5">Lösung</span>
-              <p id="study-back-text" class="text-2xl sm:text-3xl font-bold text-white leading-snug break-words max-w-full"></p>
+              <span class="text-xs uppercase tracking-widest text-indigo-300 shrink-0">Lösung zu:</span>
+              <p id="study-back-question" class="text-xs text-slate-400 mt-1 w-full line-clamp-2 pre-wrap shrink-0"></p>
+              <div id="back-box" class="card-text-box">
+                <p id="study-back-text" class="card-text text-white"></p>
+              </div>
             </div>
           </div>
         </div>
@@ -251,6 +287,28 @@
     </div>
   </div>
 
+  <!-- MODAL: Karte in Vollansicht (neu / bearbeiten) -->
+  <div id="card-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm hidden items-stretch sm:items-center justify-center p-0 sm:p-4 z-40">
+    <div class="glass-card w-full max-w-3xl sm:rounded-2xl p-5 sm:p-6 fade-in flex flex-col max-h-screen overflow-y-auto" style="max-height: 100dvh;">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="card-modal-title" class="text-lg font-bold">Karte</h3>
+        <button onclick="closeCardModal()" class="text-slate-400 hover:text-white text-lg px-2" title="Schließen">✕</button>
+      </div>
+      <label class="block text-xs font-medium text-slate-400 uppercase tracking-wider mb-1.5">Vorderseite</label>
+      <textarea id="modal-front" rows="6"
+        class="w-full px-4 py-3 rounded-xl bg-slate-900/80 border border-slate-700 focus:border-indigo-500 focus:outline-none text-sm mb-4 resize-y min-h-[8rem]"
+        placeholder="Frage / Aufgabenstellung"></textarea>
+      <label class="block text-xs font-medium text-slate-400 uppercase tracking-wider mb-1.5">Rückseite</label>
+      <textarea id="modal-back" rows="10"
+        class="w-full px-4 py-3 rounded-xl bg-slate-900/80 border border-slate-700 focus:border-indigo-500 focus:outline-none text-sm mb-4 resize-y min-h-[12rem]"
+        placeholder="Antwort / Lösung"></textarea>
+      <div class="flex justify-end gap-2 mt-auto">
+        <button onclick="closeCardModal()" class="px-4 py-2.5 rounded-xl text-sm text-slate-400 hover:text-white">Abbrechen</button>
+        <button onclick="saveCardModal()" class="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-sm font-semibold">💾 Speichern</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     const SUPABASE_URL = 'https://gnebmmsararwepwpoeek.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_cUtMwo3RBXrT1cbVSbZsWw_36iYbSXD';
@@ -258,23 +316,73 @@
 
     let isRegisterMode = false;
     let currentUser = null;
+    let initializedUserId = null;
     let currentDeck = null;
     let currentCards = [];
     let studyIndex = 0;
     let editingCardId = null;
+    let currentView = 'dashboard';      // dashboard | manage | study
+    let modalState = { open: false, cardId: null, context: 'manage' };
 
-    // Automatischer Versions-Checker (Prüft alle 2 Minuten im Hintergrund)
+    /* ---------- Zustand speichern / wiederherstellen (gegen "Projekt plötzlich weg") ---------- */
+    const STATE_KEY = 'flashmind_state_v1';
+
+    function saveState() {
+      try {
+        const state = {
+          view: currentView,
+          deckId: currentDeck?.id || null,
+          deckTitle: currentDeck?.title || null,
+          studyIndex,
+          draft: {
+            front: document.getElementById('card-front-input').value,
+            back: document.getElementById('card-back-input').value,
+            editingId: editingCardId
+          },
+          modal: {
+            open: modalState.open,
+            cardId: modalState.cardId,
+            context: modalState.context,
+            front: document.getElementById('modal-front').value,
+            back: document.getElementById('modal-back').value
+          }
+        };
+        localStorage.setItem(STATE_KEY, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    function loadState() {
+      try { return JSON.parse(localStorage.getItem(STATE_KEY)) || null; } catch (e) { return null; }
+    }
+
+    function hasUnsavedWork() {
+      return modalState.open ||
+        document.getElementById('card-front-input').value.trim() !== '' ||
+        document.getElementById('card-back-input').value.trim() !== '';
+    }
+
+    // Entwürfe laufend mitspeichern
+    ['card-front-input', 'card-back-input', 'modal-front', 'modal-back'].forEach(id => {
+      document.getElementById(id).addEventListener('input', saveState);
+    });
+    // Beim Wegwischen / Tab-Wechsel nochmal sichern
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveState(); });
+    window.addEventListener('pagehide', saveState);
+
+    /* ---------- Automatischer Versions-Checker (alle 2 Minuten) ---------- */
     const currentVersion = document.querySelector('meta[name="app-version"]').getAttribute('content');
     setInterval(async () => {
       try {
-        const response = await fetch(window.location.href + '?t=' + new Date().getTime());
+        const response = await fetch(window.location.href.split('?')[0] + '?t=' + new Date().getTime());
         const htmlText = await response.text();
         const parser = new DOMParser();
         const doc = parser.parseFromString(htmlText, 'text/html');
         const remoteVersion = doc.querySelector('meta[name="app-version"]')?.getAttribute('content');
-        
-        if (remoteVersion && remoteVersion !== currentVersion) {
+
+        // Nicht mitten in der Bearbeitung neu laden
+        if (remoteVersion && remoteVersion !== currentVersion && !hasUnsavedWork()) {
           document.getElementById('update-banner').classList.remove('hidden');
+          saveState();
           setTimeout(() => { window.location.reload(true); }, 2000);
         }
       } catch (e) {}
@@ -312,25 +420,70 @@
     });
 
     async function logout() {
+      try { localStorage.removeItem(STATE_KEY); } catch (e) {}
       await db.auth.signOut();
     }
 
     db.auth.onAuthStateChange(async (event, session) => {
       if (session?.user) {
         currentUser = session.user;
+
+        // WICHTIG: Beim Zurückkehren in die App feuert Supabase erneut Events (Token-Refresh etc.).
+        // Die Ansicht wird nur beim ersten Login-Event initialisiert, damit nichts "weggeschlossen" wird.
+        if (initializedUserId === session.user.id) return;
+        initializedUserId = session.user.id;
+
         document.getElementById('auth-view').classList.add('hidden');
         document.getElementById('app-view').classList.remove('hidden');
         document.getElementById('user-email-display').textContent = currentUser.email;
-        
-        // Start-Vorlagen prüfen und ggf. hinzufügen
+
         await createDefaultDecksIfNeeded();
-        showDashboard();
+        await restoreState();
       } else {
         currentUser = null;
+        initializedUserId = null;
         document.getElementById('auth-view').classList.remove('hidden');
         document.getElementById('app-view').classList.add('hidden');
       }
     });
+
+    // Letzte Ansicht wiederherstellen (Projekt, Lernmodus, Entwurf, offene Vollansicht)
+    async function restoreState() {
+      const s = loadState();
+      if (!s || !s.deckId || (s.view !== 'manage' && s.view !== 'study')) {
+        return showDashboard();
+      }
+
+      const { data: deck } = await db.from('decks').select('id, title').eq('id', s.deckId).maybeSingle();
+      if (!deck) return showDashboard();
+
+      if (s.view === 'study') {
+        currentDeck = { id: deck.id, title: deck.title };
+        const { data } = await db.from('cards').select('*').eq('deck_id', deck.id).order('created_at', { ascending: true });
+        currentCards = data || [];
+        if (currentCards.length > 0) {
+          startStudyMode(Math.min(s.studyIndex || 0, currentCards.length - 1));
+        } else {
+          await openDeckManage(deck.id, deck.title);
+        }
+      } else {
+        await openDeckManage(deck.id, deck.title);
+        // Entwurf aus dem Formular zurückholen
+        if (s.draft && (s.draft.front || s.draft.back || s.draft.editingId)) {
+          document.getElementById('card-front-input').value = s.draft.front || '';
+          document.getElementById('card-back-input').value = s.draft.back || '';
+          if (s.draft.editingId && currentCards.some(c => c.id === s.draft.editingId)) {
+            setEditUi(s.draft.editingId);
+          }
+        }
+      }
+
+      // Offene Vollansicht wiederherstellen
+      if (s.modal && s.modal.open) {
+        openCardModal(s.modal.cardId, s.modal.context || 'manage', false, s.modal.front, s.modal.back);
+      }
+      saveState();
+    }
 
     // Start-Vorlagen prüfen und ggf. hinzufügen (ohne bestehende Projekte zu löschen)
     async function createDefaultDecksIfNeeded() {
@@ -390,13 +543,18 @@
 
     async function showDashboard() {
       hideAllSections();
+      currentView = 'dashboard';
       document.getElementById('dashboard-section').classList.remove('hidden');
+      saveState();
       await loadDecks();
     }
+
+    let loadedDecks = [];
 
     async function loadDecks() {
       const { data: decks, error } = await db.from('decks').select('*, cards(count)').order('created_at', { ascending: false });
       if (error) return showToast('Fehler beim Laden', true);
+      loadedDecks = decks || [];
 
       const grid = document.getElementById('decks-grid');
       if (!decks || decks.length === 0) {
@@ -408,7 +566,7 @@
         const count = deck.cards?.[0]?.count || 0;
         return `
           <div class="glass rounded-2xl p-5 hover:border-indigo-500/40 transition flex flex-col justify-between group">
-            <div class="cursor-pointer" onclick="openDeckManage('${deck.id}', '${deck.title.replace(/'/g, "\\'")}')">
+            <div class="cursor-pointer" onclick="openDeckById('${deck.id}')">
               <div class="flex justify-between items-start">
                 <h3 class="font-bold text-lg group-hover:text-indigo-300 transition">${escapeHtml(deck.title)}</h3>
                 <button onclick="event.stopPropagation(); deleteDeck('${deck.id}')" class="text-slate-500 hover:text-red-400 text-xs px-2 py-1" title="Projekt löschen">🗑️</button>
@@ -416,12 +574,21 @@
               <p class="text-slate-400 text-xs mt-2">${count} ${count === 1 ? 'Karte' : 'Karten'}</p>
             </div>
             <div class="mt-5 pt-3 border-t border-slate-800 flex gap-2">
-              <button onclick="openDeckManage('${deck.id}', '${deck.title.replace(/'/g, "\\'")}')" class="flex-1 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium transition">Bearbeiten</button>
-              <button onclick="quickStudy('${deck.id}', '${deck.title.replace(/'/g, "\\'")}')" class="flex-1 py-2 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/40 text-indigo-300 text-xs font-semibold transition">Lernen ▶</button>
+              <button onclick="openDeckById('${deck.id}')" class="flex-1 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium transition">Bearbeiten</button>
+              <button onclick="quickStudyById('${deck.id}')" class="flex-1 py-2 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/40 text-indigo-300 text-xs font-semibold transition">Lernen ▶</button>
             </div>
           </div>
         `;
       }).join('');
+    }
+
+    function openDeckById(id) {
+      const d = loadedDecks.find(x => x.id === id);
+      if (d) openDeckManage(d.id, d.title);
+    }
+    function quickStudyById(id) {
+      const d = loadedDecks.find(x => x.id === id);
+      if (d) quickStudy(d.id, d.title);
     }
 
     function openNewDeckModal() {
@@ -456,8 +623,10 @@
       currentDeck = { id: deckId, title };
       cancelEditCard();
       hideAllSections();
+      currentView = 'manage';
       document.getElementById('manage-section').classList.remove('hidden');
       document.getElementById('manage-deck-title').textContent = title;
+      saveState();
       await loadCards();
     }
 
@@ -465,7 +634,7 @@
       const { data } = await db.from('cards').select('*').eq('deck_id', currentDeck.id).order('created_at', { ascending: true });
       currentCards = data || [];
       const list = document.getElementById('cards-list');
-      
+
       if (currentCards.length === 0) {
         list.innerHTML = `<p class="text-center text-slate-500 text-sm py-6">Füge oben deine erste Karteikarte hinzu.</p>`;
         return;
@@ -473,11 +642,12 @@
 
       list.innerHTML = currentCards.map((c) => `
         <div class="glass rounded-xl p-4 flex items-center justify-between gap-4">
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 flex-1 text-sm">
-            <div class="font-medium text-white">${escapeHtml(c.front)}</div>
-            <div class="text-indigo-300 sm:border-l sm:border-slate-700 sm:pl-4">${escapeHtml(c.back)}</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 flex-1 text-sm min-w-0 cursor-pointer" onclick="openCardModal('${c.id}', 'manage')">
+            <div class="font-medium text-white pre-wrap line-clamp-3">${escapeHtml(c.front)}</div>
+            <div class="text-indigo-300 sm:border-l sm:border-slate-700 sm:pl-4 pre-wrap line-clamp-3">${escapeHtml(c.back)}</div>
           </div>
-          <div class="flex items-center gap-1">
+          <div class="flex items-center gap-1 shrink-0">
+            <button onclick="openCardModal('${c.id}', 'manage')" class="text-slate-400 hover:text-emerald-300 text-sm p-2 transition" title="Vollansicht öffnen">⤢</button>
             <button onclick="startEditCard('${c.id}')" class="text-slate-400 hover:text-indigo-300 text-xs p-2 transition" title="Karte bearbeiten">✎</button>
             <button onclick="deleteCard('${c.id}')" class="text-slate-500 hover:text-red-400 text-xs p-2 transition" title="Karte löschen">✕</button>
           </div>
@@ -486,39 +656,56 @@
     }
 
     function escapeHtml(str) {
-      return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+      return String(str ?? '').replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+    }
+
+    /* ---------- Karten bearbeiten im Formular ---------- */
+    function setEditUi(id) {
+      editingCardId = id;
+      document.getElementById('card-submit-btn').textContent = '💾 Änderungen speichern';
+      document.getElementById('card-submit-btn').className = 'flex-1 py-3 rounded-xl bg-amber-600 hover:bg-amber-500 font-medium text-sm transition';
+      document.getElementById('cancel-edit-btn').classList.remove('hidden');
+      document.getElementById('edit-mode-indicator').classList.remove('hidden');
     }
 
     function startEditCard(id) {
       const card = currentCards.find(c => c.id === id);
       if (!card) return;
 
-      editingCardId = id;
       document.getElementById('card-front-input').value = card.front;
       document.getElementById('card-back-input').value = card.back;
-      
-      document.getElementById('card-submit-btn').textContent = '💾 Änderungen speichern';
-      document.getElementById('card-submit-btn').className = 'flex-1 py-3 rounded-xl bg-amber-600 hover:bg-amber-500 font-medium text-sm transition';
-      document.getElementById('cancel-edit-btn').classList.remove('hidden');
-      document.getElementById('edit-mode-indicator').classList.remove('hidden');
-      
+      setEditUi(id);
+
       document.getElementById('card-front-input').focus();
       window.scrollTo({ top: 0, behavior: 'smooth' });
+      saveState();
     }
 
     function cancelEditCard() {
       editingCardId = null;
       document.getElementById('card-front-input').value = '';
       document.getElementById('card-back-input').value = '';
-      
+
       document.getElementById('card-submit-btn').textContent = '+ Karte hinzufügen';
-      document.getElementById('card-submit-btn').className = 'sm:col-span-2 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 font-medium text-sm transition';
+      document.getElementById('card-submit-btn').className = 'flex-1 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 font-medium text-sm transition';
       document.getElementById('cancel-edit-btn').classList.add('hidden');
       document.getElementById('edit-mode-indicator').classList.add('hidden');
+      saveState();
     }
+
+    // Strg/Cmd + Enter speichert, normales Enter = neue Zeile
+    ['card-front-input', 'card-back-input'].forEach(id => {
+      document.getElementById(id).addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+          e.preventDefault();
+          document.getElementById('add-card-form').requestSubmit();
+        }
+      });
+    });
 
     document.getElementById('add-card-form').addEventListener('submit', async (e) => {
       e.preventDefault();
+      // Absätze/Leerzeilen bleiben erhalten, nur Rand wird getrimmt
       const front = document.getElementById('card-front-input').value.trim();
       const back = document.getElementById('card-back-input').value.trim();
       if (!front || !back) return;
@@ -535,17 +722,90 @@
         document.getElementById('card-back-input').value = '';
         document.getElementById('card-front-input').focus();
         showToast('Karte hinzugefügt!');
+        saveState();
       }
       loadCards();
     });
 
     async function deleteCard(id) {
+      if (!confirm('Diese Karte wirklich löschen?')) return;
       if (editingCardId === id) cancelEditCard();
       await db.from('cards').delete().eq('id', id);
       loadCards();
       showToast('Karte gelöscht');
     }
 
+    /* ---------- Vollansicht / Editor-Modal ---------- */
+    // cardId = null → neue Karte. fromForm = Inhalte aus dem Formular übernehmen.
+    function openCardModal(cardId, context, fromForm = false, presetFront, presetBack) {
+      modalState = { open: true, cardId: cardId || null, context: context || 'manage' };
+      const frontEl = document.getElementById('modal-front');
+      const backEl = document.getElementById('modal-back');
+
+      if (presetFront !== undefined || presetBack !== undefined) {
+        frontEl.value = presetFront || '';
+        backEl.value = presetBack || '';
+      } else if (cardId) {
+        const card = currentCards.find(c => c.id === cardId);
+        if (!card) { modalState.open = false; return; }
+        frontEl.value = card.front;
+        backEl.value = card.back;
+      } else if (fromForm) {
+        frontEl.value = document.getElementById('card-front-input').value;
+        backEl.value = document.getElementById('card-back-input').value;
+      } else {
+        frontEl.value = '';
+        backEl.value = '';
+      }
+
+      document.getElementById('card-modal-title').textContent = cardId ? 'Karte (Vollansicht)' : 'Neue Karte';
+      const modal = document.getElementById('card-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      saveState();
+    }
+
+    function closeCardModal() {
+      modalState.open = false;
+      const modal = document.getElementById('card-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      saveState();
+    }
+
+    async function saveCardModal() {
+      const front = document.getElementById('modal-front').value.trim();
+      const back = document.getElementById('modal-back').value.trim();
+      if (!front || !back) return showToast('Bitte Vorder- und Rückseite ausfüllen', true);
+
+      const { cardId, context } = modalState;
+
+      if (cardId) {
+        const { error } = await db.from('cards').update({ front, back }).eq('id', cardId);
+        if (error) return showToast(error.message, true);
+        const card = currentCards.find(c => c.id === cardId);
+        if (card) { card.front = front; card.back = back; }
+        showToast('Karte gespeichert!');
+      } else {
+        const { error } = await db.from('cards').insert([{ deck_id: currentDeck.id, front, back }]);
+        if (error) return showToast(error.message, true);
+        // Formular leeren, falls der Inhalt von dort kam
+        document.getElementById('card-front-input').value = '';
+        document.getElementById('card-back-input').value = '';
+        showToast('Karte hinzugefügt!');
+      }
+
+      closeCardModal();
+
+      if (context === 'study') {
+        renderStudyCard(true);
+      } else {
+        if (editingCardId && editingCardId === cardId) cancelEditCard();
+        loadCards();
+      }
+    }
+
+    /* ---------- Lernmodus ---------- */
     async function quickStudy(deckId, title) {
       currentDeck = { id: deckId, title };
       const { data } = await db.from('cards').select('*').eq('deck_id', deckId).order('created_at', { ascending: true });
@@ -553,27 +813,66 @@
       startStudyMode();
     }
 
-    function startStudyMode() {
+    function startStudyMode(startIndex = 0) {
       if (currentCards.length === 0) return showToast('Füge zuerst mindestens eine Karte hinzu!', true);
-      studyIndex = 0;
+      studyIndex = typeof startIndex === 'number' ? startIndex : 0;
       hideAllSections();
+      currentView = 'study';
       document.getElementById('study-section').classList.remove('hidden');
       renderStudyCard();
+      saveState();
     }
 
-    function renderStudyCard() {
+    function exitStudy() {
+      openDeckManage(currentDeck.id, currentDeck.title);
+    }
+
+    // Schriftgröße automatisch verkleinern, bis der Text in die Karte passt
+    function fitText(p, box) {
+      let size = window.innerWidth < 640 ? 26 : 32;
+      p.style.fontSize = size + 'px';
+      while (size > 12 && p.offsetHeight > box.clientHeight) {
+        size -= 1;
+        p.style.fontSize = size + 'px';
+      }
+    }
+
+    function fitAllCardText() {
+      fitText(document.getElementById('study-front-text'), document.getElementById('front-box'));
+      fitText(document.getElementById('study-back-text'), document.getElementById('back-box'));
+    }
+
+    function renderStudyCard(keepFlip = false) {
       const cardEl = document.getElementById('flashcard-inner');
-      cardEl.classList.remove('is-flipped');
+      if (!keepFlip) cardEl.classList.remove('is-flipped');
 
       const card = currentCards[studyIndex];
-      setTimeout(() => {
+      if (!card) return;
+
+      const applyTexts = () => {
         document.getElementById('study-front-text').textContent = card.front;
         document.getElementById('study-back-text').textContent = card.back;
-      }, 120);
+        document.getElementById('study-back-question').textContent = card.front;
+        requestAnimationFrame(fitAllCardText);
+      };
+
+      if (keepFlip) applyTexts();
+      else setTimeout(applyTexts, 120);
 
       document.getElementById('study-progress-text').textContent = `Karte ${studyIndex + 1} von ${currentCards.length}`;
       const percent = ((studyIndex + 1) / currentCards.length) * 100;
       document.getElementById('study-progress-bar').style.width = `${percent}%`;
+      saveState();
+    }
+
+    window.addEventListener('resize', () => {
+      if (currentView === 'study') fitAllCardText();
+    });
+
+    function editCurrentStudyCard() {
+      const card = currentCards[studyIndex];
+      if (!card) return;
+      openCardModal(card.id, 'study');
     }
 
     function flipCard() {
