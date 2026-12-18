@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>FlashMind – Dein Lern-Studio</title>
   <!-- Versions-Marker für automatische Updates -->
-  <meta name="app-version" content="2.0.0">
+  <meta name="app-version" content="2.1.0">
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -244,7 +244,7 @@
             <button type="submit" class="btn btn-primary flex-1 py-3">
               <span data-ico="plus" data-cls="w-4 h-4"></span> Karte hinzufügen
             </button>
-            <button type="button" onclick="openCardModal(null, 'manage', true)" class="btn btn-ghost" title="Große Eingabe mit Extras (Notiz, Eselsbrücke, Farbe)">
+            <button type="button" onclick="openCardModal(null, 'manage', true)" class="btn btn-ghost" title="Große Eingabe mit Extras (Überschrift, Notiz, Eselsbrücke, Farbe)">
               <span data-ico="expand" data-cls="w-4 h-4"></span> <span class="hidden sm:inline">Groß & Extras</span>
             </button>
           </div>
@@ -254,9 +254,6 @@
       <div class="flex items-center justify-between gap-3 mb-3 px-1">
         <p id="cards-count" class="text-sm text-slate-400"></p>
         <div class="flex gap-2">
-          <button onclick="openHeadingModal(null)" class="btn btn-ghost btn-sm">
-            <span data-ico="heading" data-cls="w-4 h-4"></span> Überschrift
-          </button>
           <button id="sort-btn" onclick="toggleSortMode()" class="btn btn-ghost btn-sm">
             <span data-ico="sort" data-cls="w-4 h-4"></span> <span id="sort-btn-label">Reihenfolge</span>
           </button>
@@ -287,15 +284,12 @@
         <div id="study-progress-bar" class="h-full bg-gradient-to-r from-indigo-500 to-violet-500 transition-all duration-500 rounded-full" style="width: 0%"></div>
       </div>
 
-      <div id="study-topic" class="hidden text-center mb-3">
-        <span id="study-topic-text" class="inline-block text-xs font-semibold px-3 py-1 rounded-full bg-indigo-500/15 border border-indigo-400/25 text-indigo-200 max-w-full truncate"></span>
-      </div>
-
       <div class="flex-1 flex items-center justify-center my-2">
         <div class="perspective w-full max-w-xl h-80 sm:h-[26rem]">
           <div id="flashcard-inner" class="flip-inner" onclick="flipCard()">
             <div class="flip-front">
               <span class="text-xs uppercase tracking-widest text-slate-300/70 shrink-0">Aufgabenstellung • Tippen zum Wenden</span>
+              <p id="study-front-title" class="hidden shrink-0 mt-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-xs font-bold text-white max-w-full truncate"></p>
               <div id="front-box" class="card-text-box">
                 <p id="study-front-text" class="card-text"></p>
               </div>
@@ -346,19 +340,6 @@
     </div>
   </div>
 
-  <!-- MODAL: Überschrift -->
-  <div id="heading-modal" class="overlay">
-    <div class="glass-card w-full max-w-md p-6 rounded-3xl pop">
-      <h3 id="heading-modal-title" class="text-xl font-bold mb-1">Überschrift hinzufügen</h3>
-      <p class="text-xs text-slate-400 mb-4">Trennt Themen innerhalb des Projekts. Mit „Reihenfolge“ kannst du sie verschieben.</p>
-      <input type="text" id="heading-input" placeholder="z. B. Kapitel 2 – Zellbiologie" class="field mb-5" />
-      <div class="flex justify-end gap-2">
-        <button onclick="closeHeadingModal()" class="btn btn-ghost">Abbrechen</button>
-        <button onclick="saveHeading()" class="btn btn-primary">Speichern</button>
-      </div>
-    </div>
-  </div>
-
   <!-- MODAL: Karte (Vollansicht / Editor) -->
   <div id="card-modal" class="overlay" style="align-items: center;">
     <div class="glass-card w-full max-w-3xl rounded-3xl p-5 sm:p-7 pop overflow-y-auto" style="max-height: calc(100dvh - 2rem);">
@@ -374,10 +355,14 @@
 
       <details id="modal-extras" class="rounded-2xl border border-white/10 bg-white/[0.03] mb-5">
         <summary class="flex items-center justify-between px-4 py-3 text-sm font-semibold text-slate-200">
-          <span>⚙️ Optionale Extras <span class="text-slate-500 font-normal">(Notiz, Eselsbrücke, Farbe)</span></span>
+          <span>⚙️ Optionale Extras <span class="text-slate-500 font-normal">(Überschrift, Notiz, Eselsbrücke, Farbe)</span></span>
           <span class="chev text-slate-400"><span data-ico="chevdown" data-cls="w-4 h-4"></span></span>
         </summary>
         <div class="px-4 pb-4 pt-1 space-y-4">
+          <div>
+            <label class="label">📌 Überschrift (wird auf der Karte angezeigt)</label>
+            <input type="text" id="modal-topic" class="field" placeholder="z. B. Kapitel 2 – Zellbiologie" />
+          </div>
           <div>
             <label class="label">📝 Notiz (nur für dich)</label>
             <textarea id="modal-note" rows="3" class="field resize-y" placeholder="Zusatzinfos, Beispiele, Quellen ..."></textarea>
@@ -473,7 +458,6 @@
     let currentView = 'dashboard';
     let modalState = { open: false, cardId: null, context: 'manage' };
     let modalColor = null;
-    let headingEditId = null;
     let sortMode = false;
     let panelOpen = null;       // 'note' | 'mnemonic' | null
     let loadedDecks = [];
@@ -500,6 +484,7 @@
             back: $('modal-back').value,
             note: $('modal-note').value,
             mnemonic: $('modal-mnemonic').value,
+            topic: $('modal-topic').value,
             color: modalColor
           }
         }));
@@ -509,11 +494,11 @@
       try { return JSON.parse(localStorage.getItem(STATE_KEY)) || null; } catch (e) { return null; }
     }
     function hasUnsavedWork() {
-      return modalState.open || $('heading-modal').classList.contains('open') ||
+      return modalState.open ||
         $('card-front-input').value.trim() !== '' || $('card-back-input').value.trim() !== '';
     }
 
-    ['card-front-input', 'card-back-input', 'modal-front', 'modal-back', 'modal-note', 'modal-mnemonic'].forEach(id => {
+    ['card-front-input', 'card-back-input', 'modal-front', 'modal-back', 'modal-note', 'modal-mnemonic', 'modal-topic'].forEach(id => {
       $(id).addEventListener('input', saveState);
     });
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveState(); });
@@ -636,7 +621,7 @@
 
       if (s.modal && s.modal.open) {
         openCardModal(s.modal.cardId, s.modal.context || 'manage', false, {
-          front: s.modal.front, back: s.modal.back, note: s.modal.note, mnemonic: s.modal.mnemonic, color: s.modal.color
+          front: s.modal.front, back: s.modal.back, note: s.modal.note, mnemonic: s.modal.mnemonic, topic: s.modal.topic, color: s.modal.color
         });
       }
       saveState();
@@ -836,18 +821,6 @@
           <button class="icon-btn" ${i === 0 ? 'disabled' : ''} onclick="moveItem('${c.id}', -1)" title="Nach oben">${ico('up', 'w-5 h-5')}</button>
           <button class="icon-btn" ${i === last ? 'disabled' : ''} onclick="moveItem('${c.id}', 1)" title="Nach unten">${ico('down', 'w-5 h-5')}</button>`;
 
-        if (isHeading(c)) {
-          const actions = sortMode ? moveBtns : `
-            <button class="icon-btn edit" onclick="openHeadingModal('${c.id}')" title="Überschrift bearbeiten">${ico('pencil', 'w-[18px] h-[18px]')}</button>
-            <button class="icon-btn danger" onclick="deleteCard('${c.id}')" title="Überschrift löschen">${ico('trash', 'w-[18px] h-[18px]')}</button>`;
-          return `
-            <div class="flex items-center gap-3 ${i === 0 ? 'mt-1' : 'mt-6'} mb-1 px-1 fade-in">
-              <div class="w-1.5 h-7 rounded-full bg-gradient-to-b from-indigo-400 to-violet-500"></div>
-              <h3 class="font-extrabold text-lg flex-1 min-w-0 truncate">${escapeHtml(c.front)}</h3>
-              <div class="flex items-center">${actions}</div>
-            </div>`;
-        }
-
         const col = colorOf(c.color);
         const badges = (c.note ? '<span title="Hat eine Notiz">📝</span>' : '') + (c.mnemonic ? '<span title="Hat eine Eselsbrücke">🫏</span>' : '');
         const actions = sortMode ? moveBtns : `
@@ -856,7 +829,7 @@
         return `
           <div class="card-row glass rounded-2xl p-3.5 pl-4 flex items-center justify-between gap-3 fade-in" style="border-left-color:${col.accent}">
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 flex-1 text-sm min-w-0 ${sortMode ? '' : 'cursor-pointer'}" ${sortMode ? '' : `onclick="openCardModal('${c.id}', 'manage')"`}>
-              <div class="font-medium text-white pre-wrap line-clamp-3">${escapeHtml(c.front)}</div>
+              <div class="font-medium text-white pre-wrap line-clamp-3">${c.title ? `<span class="inline-block mb-1 px-2 py-0.5 rounded-full bg-indigo-500/20 border border-indigo-400/25 text-[11px] font-semibold text-indigo-200">📌 ${escapeHtml(c.title)}</span><br>` : ''}${escapeHtml(c.front)}</div>
               <div class="text-indigo-300 sm:border-l sm:border-slate-700/70 sm:pl-4 pre-wrap line-clamp-3">${escapeHtml(c.back)}${badges ? `<div class="flex gap-1.5 mt-1 text-xs">${badges}</div>` : ''}</div>
             </div>
             <div class="flex items-center shrink-0">${actions}</div>
@@ -915,36 +888,6 @@
       showToast(heading ? 'Überschrift gelöscht' : 'Karte gelöscht');
     }
 
-    /* ---------- Überschrift-Modal ---------- */
-    function openHeadingModal(id) {
-      headingEditId = id || null;
-      const c = id ? currentCards.find(x => x.id === id) : null;
-      $('heading-input').value = c ? c.front : '';
-      $('heading-modal-title').textContent = c ? 'Überschrift bearbeiten' : 'Überschrift hinzufügen';
-      $('heading-modal').classList.add('open');
-      $('heading-input').focus();
-    }
-    function closeHeadingModal() {
-      $('heading-modal').classList.remove('open');
-      headingEditId = null;
-    }
-    $('heading-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') saveHeading(); });
-
-    async function saveHeading() {
-      const text = $('heading-input').value.trim();
-      if (!text) return;
-      if (headingEditId) {
-        const { error } = await db.from('cards').update({ front: text }).eq('id', headingEditId);
-        if (error) return showToast(error.message, true);
-      } else {
-        const { error } = await db.from('cards').insert([{ deck_id: currentDeck.id, kind: 'heading', front: text, back: '', position: nextPosition() }]);
-        if (error) return showToast(error.message, true);
-      }
-      closeHeadingModal();
-      showToast('Überschrift gespeichert');
-      loadCards();
-    }
-
     /* ---------- Karten-Modal (Vollansicht + Extras) ---------- */
     function renderSwatches() {
       $('swatches').innerHTML = Object.entries(COLORS).map(([key, c]) => {
@@ -961,14 +904,14 @@
 
     function openCardModal(cardId, context, fromForm = false, preset = null) {
       modalState = { open: true, cardId: cardId || null, context: context || 'manage' };
-      let data = { front: '', back: '', note: '', mnemonic: '', color: null };
+      let data = { front: '', back: '', note: '', mnemonic: '', topic: '', color: null };
 
       if (preset) {
-        data = { front: preset.front || '', back: preset.back || '', note: preset.note || '', mnemonic: preset.mnemonic || '', color: preset.color || null };
+        data = { front: preset.front || '', back: preset.back || '', note: preset.note || '', mnemonic: preset.mnemonic || '', topic: preset.topic || '', color: preset.color || null };
       } else if (cardId) {
         const card = currentCards.find(c => c.id === cardId);
         if (!card) { modalState.open = false; return; }
-        data = { front: card.front, back: card.back, note: card.note || '', mnemonic: card.mnemonic || '', color: card.color || null };
+        data = { front: card.front, back: card.back, note: card.note || '', mnemonic: card.mnemonic || '', topic: card.title || '', color: card.color || null };
       } else if (fromForm) {
         data.front = $('card-front-input').value;
         data.back = $('card-back-input').value;
@@ -978,9 +921,10 @@
       $('modal-back').value = data.back;
       $('modal-note').value = data.note;
       $('modal-mnemonic').value = data.mnemonic;
+      $('modal-topic').value = data.topic;
       modalColor = data.color;
       renderSwatches();
-      $('modal-extras').open = !!(data.note || data.mnemonic || data.color);
+      $('modal-extras').open = !!(data.topic || data.note || data.mnemonic || data.color);
       $('card-modal-title').textContent = cardId ? 'Karte bearbeiten' : 'Neue Karte';
       $('card-modal').classList.add('open');
       saveState();
@@ -1001,6 +945,7 @@
         front, back,
         note: $('modal-note').value.trim() || null,
         mnemonic: $('modal-mnemonic').value.trim() || null,
+        title: $('modal-topic').value.trim() || null,
         color: modalColor || null
       };
       const { cardId, context } = modalState;
@@ -1032,13 +977,7 @@
     }
 
     function buildStudyCards() {
-      let topic = null;
-      studyCards = [];
-      currentCards.forEach(c => {
-        if (isHeading(c)) { topic = c.front; return; }
-        c._topic = topic;
-        studyCards.push(c);
-      });
+      studyCards = currentCards.filter(c => !isHeading(c));
     }
 
     function startStudyMode(startIndex = 0) {
@@ -1077,8 +1016,9 @@
       cardEl.style.setProperty('--b1', col.b[0]); cardEl.style.setProperty('--b2', col.b[1]);
 
       // Thema (Überschrift)
-      $('study-topic').classList.toggle('hidden', !card._topic);
-      $('study-topic-text').textContent = card._topic ? '📌 ' + card._topic : '';
+      const titleEl = $('study-front-title');
+      titleEl.classList.toggle('hidden', !card.title);
+      titleEl.textContent = card.title ? '📌 ' + card.title : '';
 
       const applyTexts = () => {
         $('study-front-text').textContent = card.front;
@@ -1154,7 +1094,6 @@
     document.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape') return;
       if ($('confirm-modal').classList.contains('open')) { $('confirm-cancel').click(); return; }
-      if ($('heading-modal').classList.contains('open')) { closeHeadingModal(); return; }
       if ($('card-modal').classList.contains('open')) { closeCardModal(); return; }
       if ($('new-deck-modal').classList.contains('open')) { closeNewDeckModal(); }
     });
