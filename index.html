@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>FlashMind – Dein Lern-Studio</title>
   <!-- Versions-Marker für automatische Updates -->
-  <meta name="app-version" content="2.1.1">
+  <meta name="app-version" content="2.1.2">
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -309,7 +309,7 @@
       <div id="study-extras" class="hidden max-w-xl w-full mx-auto mt-4">
         <div class="flex justify-center gap-2">
           <button id="btn-note" onclick="togglePanel('note')" class="btn btn-ghost btn-sm hidden">📝 Notiz</button>
-          <button id="btn-mnemonic" onclick="togglePanel('mnemonic')" class="btn btn-ghost btn-sm hidden" title="Eselsbrücke">🫏🌉 Eselsbrücke</button>
+          <button id="btn-mnemonic" onclick="togglePanel('mnemonic')" class="btn btn-ghost btn-sm hidden" title="Eselsbrücke">Eselsbrücke</button>
         </div>
         <div id="study-panel" class="hidden glass rounded-2xl p-4 mt-3 fade-in max-h-40 overflow-y-auto">
           <p id="study-panel-title" class="text-xs uppercase tracking-widest text-indigo-300 mb-1.5"></p>
@@ -368,7 +368,7 @@
             <textarea id="modal-note" rows="3" class="field resize-y" placeholder="Zusatzinfos, Beispiele, Quellen ..."></textarea>
           </div>
           <div>
-            <label class="label">🫏🌉 Eselsbrücke</label>
+            <label class="label">Eselsbrücke</label>
             <textarea id="modal-mnemonic" rows="3" class="field resize-y" placeholder="Merksatz oder Gedächtnisstütze ..."></textarea>
           </div>
           <div>
@@ -823,7 +823,7 @@
           <button class="icon-btn" ${i === last ? 'disabled' : ''} onclick="moveItem('${c.id}', 1)" title="Nach unten">${ico('down', 'w-5 h-5')}</button>`;
 
         const col = colorOf(c.color);
-        const badges = (c.note ? '<span title="Hat eine Notiz">📝</span>' : '') + (c.mnemonic ? '<span title="Hat eine Eselsbrücke">🫏</span>' : '');
+        const badges = (c.note ? '<span title="Hat eine Notiz">📝</span>' : '') + (c.mnemonic ? '<span class="text-[11px] text-slate-400" title="Hat eine Eselsbrücke">Eselsbrücke</span>' : '');
         const actions = sortMode ? moveBtns : `
           <button class="icon-btn edit" onclick="openCardModal('${c.id}', 'manage')" title="Bearbeiten / Vollansicht">${ico('pencil', 'w-[18px] h-[18px]')}</button>
           <button class="icon-btn danger" onclick="deleteCard('${c.id}')" title="Karte löschen">${ico('trash', 'w-[18px] h-[18px]')}</button>`;
@@ -1049,7 +1049,7 @@
       $('btn-mnemonic').classList.toggle('active', panelOpen === 'mnemonic');
       $('study-panel').classList.toggle('hidden', !panelOpen);
       if (panelOpen) {
-        $('study-panel-title').textContent = panelOpen === 'note' ? '📝 Notiz' : '🫏🌉 Eselsbrücke';
+        $('study-panel-title').textContent = panelOpen === 'note' ? '📝 Notiz' : 'Eselsbrücke';
         $('study-panel-text').textContent = panelOpen === 'note' ? card.note : card.mnemonic;
       }
     }
