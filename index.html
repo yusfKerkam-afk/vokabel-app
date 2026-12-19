@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>FlashMind – Dein Lern-Studio</title>
   <!-- Versions-Marker für automatische Updates -->
-  <meta name="app-version" content="2.1.0">
+  <meta name="app-version" content="2.1.1">
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -459,6 +459,7 @@
     let modalState = { open: false, cardId: null, context: 'manage' };
     let modalColor = null;
     let sortMode = false;
+    let renderTimer = null;
     let panelOpen = null;       // 'note' | 'mnemonic' | null
     let loadedDecks = [];
 
@@ -1016,17 +1017,18 @@
       cardEl.style.setProperty('--b1', col.b[0]); cardEl.style.setProperty('--b2', col.b[1]);
 
       // Thema (Überschrift)
-      const titleEl = $('study-front-title');
-      titleEl.classList.toggle('hidden', !card.title);
-      titleEl.textContent = card.title ? '📌 ' + card.title : '';
 
       const applyTexts = () => {
+        const titleEl = $('study-front-title');
+        titleEl.classList.toggle('hidden', !card.title);
+        titleEl.textContent = card.title ? '📌 ' + card.title : '';
         $('study-front-text').textContent = card.front;
         $('study-back-text').textContent = card.back;
         $('study-back-question').textContent = card.front;
-        requestAnimationFrame(fitAllCardText);
+        requestAnimationFrame(() => requestAnimationFrame(fitAllCardText));
       };
-      if (keepFlip) applyTexts(); else setTimeout(applyTexts, 120);
+      clearTimeout(renderTimer);
+      if (keepFlip) applyTexts(); else renderTimer = setTimeout(applyTexts, 120);
 
       $('study-progress-text').textContent = `Karte ${studyIndex + 1} von ${studyCards.length}`;
       $('study-progress-bar').style.width = `${((studyIndex + 1) / studyCards.length) * 100}%`;
